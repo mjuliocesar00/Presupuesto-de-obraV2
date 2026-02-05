@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JCM Construcciones - Calculadora de Presupuesto</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Vue.js 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f7fa',
+                            100: '#e4e7eb',
+                            200: '#cbd2d9',
+                            300: '#9aa5b1',
+                            400: '#7b8794',
+                            500: '#616e7c',
+                            600: '#52606d',
+                            700: '#3e4c59',
+                            800: '#323f4b',
+                            900: '#1f2933',
+                        },
+                        accent: {
+                            500: '#f59e0b', // Amber for industrial feel
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Hide scrollbar for clean UI if needed */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e0;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a0aec0;
+        }
+    </style>
+</head>
+
+<body class="text-brand-900 bg-gray-50 antialiased min-h-screen">
+    <div id="app" class="flex flex-col min-h-screen">
+
+        <!-- Navbar -->
+        <header class="bg-brand-900 text-white shadow-lg sticky top-0 z-50">
+            <div
+                class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:h-16 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <img src="./logo/LOGO.png" alt="JCM Construcciones"
+                        class="h-10 md:h-12 w-auto rounded-sm border border-brand-700">
+                    <div class="flex flex-col leading-tight text-center md:text-left">
+                        <span class="text-lg font-bold tracking-tight">JCM Construcciones</span>
+                        <span class="text-sm font-medium text-brand-200 hidden md:block">Presupuesto de Obra</span>
+                    </div>
+                </div>
+                <!-- Navigation Tabs (Mobile Compact) -->
+                <nav class="flex space-x-1 bg-brand-800 p-1 rounded-lg">
+                    <button @click="currentView = 'budget'"
+                        :class="{'bg-accent-500 text-white': currentView === 'budget', 'text-gray-300 hover:text-white': currentView !== 'budget'}"
+                        class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 focus:outline-none">
+                        Presupuesto
+                    </button>
+                    <button @click="currentView = 'config'"
+                        :class="{'bg-brand-600 text-white': currentView === 'config', 'text-gray-300 hover:text-white': currentView !== 'config'}"
+                        class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 focus:outline-none">
+                        Precios
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- VIEW: BUDGET -->
+            <div v-if="currentView === 'budget'" class="space-y-6">
+
+                <!-- Project Data Section (New) -->
+                <!-- Project Data Section (New) -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 md:p-6">
+                    <h3
+                        class="text-md font-bold text-brand-800 uppercase tracking-wide mb-4 border-b border-gray-100 pb-2">
+                        Datos del Proyecto
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6">
+                        <!-- Client -->
+                        <div>
+                            <label
+                                class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Cliente</label>
+                            <input type="text" v-model="projectData.client" placeholder="Ej: Juan Pérez"
+                                class="block w-full rounded-lg border-gray-300 bg-gray-50 focus:border-accent-500 focus:ring-accent-500 text-sm py-2">
+                        </div>
+                        <!-- Work/Location -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Obra
+                                / Ubicación</label>
+                            <input type="text" v-model="projectData.location" placeholder="Ej: Calle 123, CABA"
+                                class="block w-full rounded-lg border-gray-300 bg-gray-50 focus:border-accent-500 focus:ring-accent-500 text-sm py-2">
+                        </div>
+                        <!-- Scope -->
+                        <div>
+                            <label
+                                class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Alcance</label>
+                            <input type="text" v-model="projectData.scope" placeholder="Ej: Mano de obra y materiales"
+                                class="block w-full rounded-lg border-gray-300 bg-gray-50 focus:border-accent-500 focus:ring-accent-500 text-sm py-2">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Summary Card -->
+                <div
+                    class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col sm:flex-row justify-between items-center bg-gradient-to-r from-white to-gray-50">
+                    <div class="mb-4 sm:mb-0 text-center sm:text-left">
+                        <p class="text-sm font-medium text-gray-500 uppercase tracking-wide">Costo Total Estimado</p>
+                        <p class="text-4xl font-extrabold text-brand-900 mt-1">{{ formatCurrency(totalCost) }}</p>
+                        <p class="text-xs text-gray-400 mt-1">{{ presupuesto.length }} ítems agregados</p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <button @click="exportPDF"
+                            class="flex items-center space-x-2 bg-brand-800 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg shadow-sm transition-all focus:ring-2 focus:ring-offset-2 focus:ring-brand-800 text-sm font-medium">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span>Exportar PDF</span>
+                        </button>
+                        <button @click="confirmReset"
+                            class="flex items-center space-x-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-5 py-2.5 rounded-lg shadow-sm transition-all text-sm font-medium">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span class="hidden sm:inline">Reiniciar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Add Item Form -->
+                <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                    <div class="bg-brand-900 px-6 py-4 border-b border-brand-800">
+                        <h2 class="text-lg font-semibold text-white flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-accent-500" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                            </svg>
+                            Agregar Ítem al Presupuesto
+                        </h2>
+                    </div>
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                        <!-- Select Category -->
+                        <div class="col-span-1 md:col-span-1">
+                            <label
+                                class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Rubro</label>
+                            <select v-model="selectedRubroId"
+                                class="block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-accent-500 focus:ring-accent-500 sm:text-sm py-2.5">
+                                <option value="" disabled selected>Seleccione...</option>
+                                <option v-for="rubro in rubros" :key="rubro.id" :value="rubro.id">{{ rubro.nombre }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Select Item -->
+                        <div class="col-span-1 md:col-span-1">
+                            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Ítem
+                                / Tarea</label>
+                            <select v-model="selectedItemId" :disabled="!selectedRubroId"
+                                class="block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-accent-500 focus:ring-accent-500 sm:text-sm py-2.5 disabled:opacity-50">
+                                <option value="" disabled selected>Seleccione...</option>
+                                <option v-for="item in availableItems" :key="item.id" :value="item.id">
+                                    {{ item.nombre }} (x {{ item.unidad }})
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Input Quantity -->
+                        <div class="col-span-1 md:col-span-1">
+                            <label
+                                class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Cantidad</label>
+                            <div class="relative rounded-md shadow-sm">
+                                <input type="number" v-model.number="quantity" placeholder="0.00" min="0" step="0.01"
+                                    class="block w-full rounded-lg border-gray-300 bg-gray-50 focus:border-accent-500 focus:ring-accent-500 sm:text-sm py-2.5 pr-12">
+                                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                    <span class="text-gray-500 sm:text-sm" v-if="selectedItemUnit">{{ selectedItemUnit
+                                        }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Add Button -->
+                        <div class="col-span-1 md:col-span-1">
+                            <button @click="addItem" :disabled="!isValidEntry"
+                                :class="{'opacity-50 cursor-not-allowed': !isValidEntry, 'hover:bg-accent-600 transform hover:-translate-y-0.5': isValidEntry}"
+                                class="w-full bg-accent-500 text-white font-bold py-2.5 px-4 rounded-lg shadow-md transition-all duration-200 flex justify-center items-center">
+                                <span>Agregar</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" viewBox="0 0 20 20"
+                                    fill="currentColor">
+                                    <path fill-rule="evenodd"
+                                        d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"
+                                        clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Budget List -->
+                <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                        <h3 class="text-lg font-bold text-gray-800">Detalle de Presupuesto</h3>
+                        <span class="bg-brand-100 text-brand-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">{{
+                            presupuesto.length }} ítems</span>
+                    </div>
+
+                    <div v-if="presupuesto.length === 0" class="p-10 text-center text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 text-gray-300" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        <p class="text-lg">No hay ítems en el presupuesto.</p>
+                        <p class="text-sm">Agrega tareas desde el panel superior para comenzar.</p>
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Ítem / Tarea</th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Cant.</th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Unitario</th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Subtotal</th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr v-for="(item, index) in presupuesto" :key="item.id"
+                                    class="hover:bg-gray-50 transition-colors">
+                                    <td class="px-6 py-4">
+                                        <div class="flex flex-col">
+                                            <div class="flex items-center justify-between">
+                                                <div>
+                                                    <div class="text-sm font-medium text-gray-900">{{ item.nombre }}
+                                                    </div>
+                                                    <div class="text-xs text-gray-500">{{ item.rubroNombre }}</div>
+                                                </div>
+                                                <button @click="item.showObs = !item.showObs"
+                                                    class="ml-2 text-gray-400 hover:text-accent-600 transition-colors"
+                                                    title="Agregar observación">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                        viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            stroke-width="2"
+                                                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                                    </svg>
+                                                </button>
+                                            </div>
+
+                                            <!-- Existing Observation Display -->
+                                            <div v-if="item.observacion && !item.showObs"
+                                                class="mt-1 text-xs text-gray-500 italic">
+                                                Nota: {{ item.observacion }}
+                                            </div>
+
+                                            <!-- Observation Edit Input -->
+                                            <div v-if="item.showObs" class="mt-2">
+                                                <textarea v-model="item.observacion" rows="2"
+                                                    class="shadow-sm focus:ring-accent-500 focus:border-accent-500 block w-full sm:text-xs border-gray-300 rounded-md"
+                                                    placeholder="Especifique detalles (ej: Incluye retiro de escombros)"></textarea>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-700">
+                                        {{ item.cantidad }} <span class="text-gray-400 text-xs">{{ item.unidad }}</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                                        {{ formatCurrency(item.precioUnitario) }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-gray-900">
+                                        {{ formatCurrency(item.cantidad * item.precioUnitario) }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                        <button @click="removeItem(index)"
+                                            class="text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 p-2 rounded-full transition-colors">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="bg-gray-50">
+                                <tr>
+                                    <td colspan="3"
+                                        class="px-6 py-4 text-right text-sm font-bold text-gray-900 uppercase">Total
+                                        Final</td>
+                                    <td class="px-6 py-4 text-right text-lg font-extrabold text-accent-600">{{
+                                        formatCurrency(totalCost) }}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: CONFIG/PRICES -->
+            <div v-else class="space-y-6">
+                <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                    <div class="bg-brand-600 px-6 py-4 border-b border-brand-500">
+                        <h2 class="text-lg font-semibold text-white flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-white" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Editor de Precios Unitarios
+                        </h2>
+                        <p class="text-brand-100 text-sm mt-1">Actualice los precios unitarios. Los cambios se
+                            reflejarán instantáneamente en el presupuesto actual.</p>
+                    </div>
+
+                    <div class="p-6">
+                        <div v-for="rubro in rubros" :key="rubro.id" class="mb-8 last:mb-0">
+                            <h3
+                                class="text-md font-bold text-brand-800 mb-3 uppercase tracking-wide border-b border-gray-200 pb-2">
+                                {{ rubro.nombre }}</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <div v-for="item in rubro.items" :key="item.id"
+                                    class="bg-gray-50 rounded-lg p-3 border border-gray-200 hover:border-accent-200 transition-colors">
+                                    <label class="block text-xs font-medium text-gray-500 mb-1 h-8 overflow-hidden">{{
+                                        item.nombre }} (x {{item.unidad}})</label>
+                                    <div class="relative rounded-md shadow-sm">
+                                        <div
+                                            class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <span class="text-gray-500 sm:text-xs">$</span>
+                                        </div>
+                                        <input type="number" v-model.number="item.precioUnitario"
+                                            class="block w-full pl-7 pr-3 py-2 border-gray-300 rounded-md focus:ring-brand-500 focus:border-brand-500 sm:text-sm bg-white"
+                                            placeholder="0.00">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
+                        <button @click="resetPrices"
+                            class="text-sm text-red-600 hover:text-red-800 font-medium underline">Restaurar precios por
+                            defecto</button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <footer class="bg-gray-800 text-gray-400 py-8 mt-12 text-center text-sm">
+            <div class="space-y-2">
+                <p class="font-semibold text-gray-300">JCM Construcciones &copy; 2026</p>
+                <p>Dirección: Calle 836 Nº 2052, Quilmes San Fco. Solano</p>
+
+                <div class="flex items-center justify-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                        <path
+                            d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+                    </svg>
+                    <span>Whatsapp: 11 6927-9005</span>
+                </div>
+
+                <div class="flex items-center justify-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <span>Email: jcm.estudioarg@gmail.com</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        const defaultRubros = [
+            {
+                id: 1, nombre: 'Trabajos Preliminares', items: [
+                    { id: 101, nombre: 'Obrador', unidad: 'gl', precioUnitario: 500000 },
+                    { id: 102, nombre: 'Cerco de obra', unidad: 'ml', precioUnitario: 15000 },
+                    { id: 103, nombre: 'Limpieza de terreno', unidad: 'm²', precioUnitario: 3500 },
+                    { id: 104, nombre: 'Replanteo', unidad: 'm²', precioUnitario: 4200 }
+                ]
+            },
+            {
+                id: 2, nombre: 'Movimiento de Suelos', items: [
+                    { id: 201, nombre: 'Retiro de tierra vegetal', unidad: 'm³', precioUnitario: 12000 },
+                    { id: 202, nombre: 'Nivelación', unidad: 'm²', precioUnitario: 6000 },
+                    { id: 203, nombre: 'Compactación', unidad: 'm²', precioUnitario: 8000 }
+                ]
+            },
+            {
+                id: 3, nombre: 'Estructura H°A°', items: [
+                    { id: 301, nombre: 'Zapatas', unidad: 'm³', precioUnitario: 350000 },
+                    { id: 302, nombre: 'Vigas de Fundación', unidad: 'm³', precioUnitario: 380000 },
+                    { id: 303, nombre: 'Columnas', unidad: 'm³', precioUnitario: 420000 },
+                    { id: 304, nombre: 'Losas', unidad: 'm³', precioUnitario: 400000 },
+                    { id: 305, nombre: 'Escaleras', unidad: 'm³', precioUnitario: 450000 }
+                ]
+            },
+            {
+                id: 4, nombre: 'Mampostería', items: [
+                    { id: 401, nombre: 'Ladrillo hueco 12cm', unidad: 'm²', precioUnitario: 18000 },
+                    { id: 402, nombre: 'Ladrillo hueco 18cm', unidad: 'm²', precioUnitario: 22000 },
+                    { id: 403, nombre: 'Ladrillo común', unidad: 'm²', precioUnitario: 25000 }
+                ]
+            },
+            {
+                id: 5, nombre: 'Instalaciones', items: [
+                    { id: 501, nombre: 'Desagüe Cloacal (Baño)', unidad: 'gl', precioUnitario: 450000 },
+                    { id: 502, nombre: 'Cañería Agua Fría/Caliente', unidad: 'gl', precioUnitario: 380000 },
+                    { id: 503, nombre: 'Instalación Gas', unidad: 'bocas', precioUnitario: 85000 },
+                    { id: 504, nombre: 'Electricidad (Bocas)', unidad: 'bocas', precioUnitario: 25000 }
+                ]
+            },
+            {
+                id: 6, nombre: 'Revestimientos', items: [
+                    { id: 601, nombre: 'Revoque grueso', unidad: 'm²', precioUnitario: 11000 },
+                    { id: 602, nombre: 'Revoque fino', unidad: 'm²', precioUnitario: 9500 },
+                    { id: 603, nombre: 'Colocación Cerámicos', unidad: 'm²', precioUnitario: 14000 },
+                    { id: 604, nombre: 'Colocación Porcelanato', unidad: 'm²', precioUnitario: 18000 }
+                ]
+            },
+            {
+                id: 7, nombre: 'Techumbre', items: [
+                    { id: 701, nombre: 'Chapa con tirantería', unidad: 'm²', precioUnitario: 65000 },
+                    { id: 702, nombre: 'Losa vigueta', unidad: 'm²', precioUnitario: 85000 },
+                    { id: 703, nombre: 'Zinguería', unidad: 'ml', precioUnitario: 22000 }
+                ]
+            },
+            {
+                id: 8, nombre: 'Pintura', items: [
+                    { id: 801, nombre: 'Látex interior', unidad: 'm²', precioUnitario: 5500 },
+                    { id: 802, nombre: 'Látex exterior', unidad: 'm²', precioUnitario: 6500 },
+                    { id: 803, nombre: 'Enduido completo', unidad: 'm²', precioUnitario: 7500 }
+                ]
+            }
+        ];
+
+        createApp({
+            data() {
+                return {
+                    currentView: 'budget', // 'budget' or 'config'
+                    rubros: JSON.parse(JSON.stringify(defaultRubros)), // Deep copy
+                    presupuesto: [], // Array of added items
+
+                    // NEW: Project Data
+                    projectData: {
+                        client: '',
+                        location: '',
+                        scope: ''
+                    },
+
+                    // Form state
+                    selectedRubroId: '',
+                    selectedItemId: '',
+                    quantity: null,
+                }
+            },
+            computed: {
+                availableItems() {
+                    const rubro = this.rubros.find(r => r.id === this.selectedRubroId);
+                    return rubro ? rubro.items : [];
+                },
+                selectedItemUnit() {
+                    if (!this.selectedItemId) return '';
+                    // Find in currently available items needed to be safe, but can search all
+                    for (const r of this.rubros) {
+                        const i = r.items.find(it => it.id === this.selectedItemId);
+                        if (i) return i.unidad;
+                    }
+                    return '';
+                },
+                isValidEntry() {
+                    return this.selectedRubroId && this.selectedItemId && this.quantity > 0;
+                },
+                totalCost() {
+                    return this.presupuesto.reduce((sum, item) => sum + (item.cantidad * item.precioUnitario), 0);
+                }
+            },
+            watch: {
+                // Auto-update prices in budget if config changes (optional requirement interpretation)
+                // Interpretation: If I change price in config, should it update the budget? 
+                // Context "en Argentina los precios cambian rápido". Usually you want to update existing budget.
+                rubros: {
+                    handler(newRubros) {
+                        this.saveData();
+                        // Update budget items to match new prices
+                        this.presupuesto.forEach(pItem => {
+                            for (const r of newRubros) {
+                                const sourceItem = r.items.find(i => i.id === pItem.itemId);
+                                if (sourceItem) {
+                                    pItem.precioUnitario = sourceItem.precioUnitario;
+                                }
+                            }
+                        });
+                    },
+                    deep: true
+                },
+                presupuesto: {
+                    handler() {
+                        this.saveData();
+                    },
+                    deep: true
+                },
+                // NEW: Persist Project Data
+                projectData: {
+                    handler() {
+                        this.saveData();
+                    },
+                    deep: true
+                }
+            },
+            methods: {
+                formatCurrency(value) {
+                    return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value);
+                },
+                addItem() {
+                    if (!this.isValidEntry) return;
+
+                    // Find source item details
+                    let sourceItem = null;
+                    let rubroName = '';
+
+                    for (const r of this.rubros) {
+                        const found = r.items.find(i => i.id === this.selectedItemId);
+                        if (found) {
+                            sourceItem = found;
+                            rubroName = r.nombre;
+                            break;
+                        }
+                    }
+
+                    if (sourceItem) {
+                        // Check if already exists to just add quantity? Or add separate line? 
+                        // Construction usually likes separate lines for different locations, but simple calculator might merge.
+                        // Let's add separate line for flexibility (e.g. "Muro cocina" vs "Muro baño"), but we lack "description" field in the form.
+                        // Given the constraints, I'll add a new entry.
+
+                        this.presupuesto.push({
+                            id: Date.now(),
+                            itemId: sourceItem.id,
+                            nombre: sourceItem.nombre,
+                            rubroNombre: rubroName,
+                            unidad: sourceItem.unidad,
+                            cantidad: this.quantity,
+                            precioUnitario: sourceItem.precioUnitario, // Initial snapshot, updated by watch
+                            observacion: '',
+                            showObs: false
+                        });
+
+                        // Reset form
+                        this.quantity = null;
+                        // Keep rubro/item selected for rapid entry? Or reset? 
+                        // Let's keep Rubro, reset Item for better flow.
+                        this.selectedItemId = '';
+                    }
+                },
+                removeItem(index) {
+                    this.presupuesto.splice(index, 1);
+                },
+                saveData() {
+                    localStorage.setItem('obra_rubros', JSON.stringify(this.rubros));
+                    localStorage.setItem('obra_presupuesto', JSON.stringify(this.presupuesto));
+                    localStorage.setItem('obra_project_data', JSON.stringify(this.projectData));
+                },
+                loadData() {
+                    const savedRubros = localStorage.getItem('obra_rubros');
+                    const savedPresupuesto = localStorage.getItem('obra_presupuesto');
+                    const savedProjectData = localStorage.getItem('obra_project_data');
+
+                    if (savedRubros) {
+                        this.rubros = JSON.parse(savedRubros);
+                    }
+                    if (savedPresupuesto) {
+                        this.presupuesto = JSON.parse(savedPresupuesto);
+                    }
+                    if (savedProjectData) {
+                        this.projectData = JSON.parse(savedProjectData);
+                    }
+                },
+                resetPrices() {
+                    if (confirm("¿Seguro que desea restaurar los precios originales?")) {
+                        this.rubros = JSON.parse(JSON.stringify(defaultRubros));
+                    }
+                },
+                confirmReset() {
+                    if (confirm("¿Borrar todo el presupuesto actual? Esta acción no se puede deshacer.")) {
+                        this.presupuesto = [];
+                        // Optional: Reset project data? Usually yes
+                        this.projectData = { client: '', location: '', scope: '' };
+                    }
+                },
+                exportPDF() {
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF();
+
+                    const client = this.projectData.client || 'NO ESPECIFICADO';
+                    const location = this.projectData.location || 'NO ESPECIFICADO';
+                    const scope = this.projectData.scope || 'NO ESPECIFICADO';
+                    const today = new Date().toLocaleDateString('es-AR');
+
+                    // --- HEADER ---
+                    doc.setFontSize(22);
+                    doc.setFont("helvetica", "bold");
+                    doc.text("PRESUPUESTO DE OBRA", 105, 20, { align: "center" });
+
+                    doc.setFontSize(10);
+                    doc.setFont("helvetica", "normal");
+                    doc.text("JCM Construcciones", 14, 28);
+                    doc.text(`Fecha: ${today}`, 14, 33);
+
+                    // Project Data Box
+                    doc.setDrawColor(200);
+                    doc.rect(14, 38, 182, 30);
+
+                    doc.setFontSize(11);
+                    doc.setFont("helvetica", "bold");
+                    doc.text("DATOS DEL PROYECTO:", 18, 46);
+
+                    doc.setFontSize(10);
+                    doc.setFont("helvetica", "bold");
+                    doc.text("Cliente:", 18, 54);
+                    doc.setFont("helvetica", "normal");
+                    doc.text(client, 40, 54);
+
+                    doc.setFont("helvetica", "bold");
+                    doc.text("Obra:", 18, 60);
+                    doc.setFont("helvetica", "normal");
+                    doc.text(location, 40, 60);
+
+                    doc.setFont("helvetica", "bold");
+                    doc.text("Alcance:", 18, 66);
+                    doc.setFont("helvetica", "normal");
+                    doc.text(scope, 40, 66);
+
+
+                    // --- BODY (TABLE) ---
+                    const tableColumn = ["Rubro", "Ítem", "Cant.", "Und.", "Unitario ($)", "Subtotal ($)"];
+                    const tableRows = [];
+
+                    this.presupuesto.forEach(item => {
+                        let nombreItem = item.nombre;
+                        if (item.observacion) {
+                            nombreItem += `\nNota: ${item.observacion}`;
+                        }
+
+                        const itemData = [
+                            item.rubroNombre,
+                            nombreItem,
+                            item.cantidad,
+                            item.unidad,
+                            this.formatCurrency(item.precioUnitario).replace('$', '').trim(), // clean for PDF
+                            this.formatCurrency(item.cantidad * item.precioUnitario).replace('$', '').trim()
+                        ];
+                        tableRows.push(itemData);
+                    });
+
+                    // Total Row logic inside autotable handled by footer? Or append row?
+                    // Let's stick to append row for simplicity in table structure
+                    tableRows.push(['', '', '', '', 'TOTAL ESTIMADO', this.formatCurrency(this.totalCost).replace('$', '').trim()]);
+
+                    doc.autoTable({
+                        head: [tableColumn],
+                        body: tableRows,
+                        startY: 75,
+                        theme: 'grid',
+                        headStyles: { fillColor: [50, 63, 75], textColor: 255, fontStyle: 'bold' }, // brand-800
+                        footStyles: { fillColor: [245, 158, 11] }, // accent
+                        styles: { fontSize: 9, cellPadding: 3 },
+                        columnStyles: {
+                            0: { cellWidth: 40 },
+                            1: { cellWidth: 60 }, // Bigger item name
+                            2: { halign: 'center' },
+                            3: { halign: 'center' },
+                            4: { halign: 'right' },
+                            5: { halign: 'right', fontStyle: 'bold' }
+                        },
+                        didParseCell: function (data) {
+                            // Bold the Total Row
+                            if (data.row.index === tableRows.length - 1) {
+                                data.cell.styles.fontStyle = 'bold';
+                                data.cell.styles.fontSize = 11;
+                                data.cell.styles.fillColor = [240, 240, 240];
+                            }
+                        }
+                    });
+
+                    // --- FOOTER (SIGNATURE) ---
+                    let finalY = doc.lastAutoTable.finalY + 40; // Space below table for signature
+
+                    // Check if page break needed
+                    if (finalY > 270) {
+                        doc.addPage();
+                        finalY = 40;
+                    }
+
+                    doc.setLineWidth(0.5);
+                    doc.line(120, finalY, 190, finalY); // Signature Line
+
+                    doc.setFontSize(10);
+                    doc.setFont("helvetica", "normal");
+                    doc.text("Firma del Contratista", 155, finalY + 5, { align: "center" });
+                    doc.text("JCM Construcciones", 155, finalY + 10, { align: "center" });
+
+
+                    doc.save(`Presupuesto_${client.replace(/ /g, '_')}_${today.replace(/\//g, '-')}.pdf`);
+                }
+            },
+            mounted() {
+                this.loadData();
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
